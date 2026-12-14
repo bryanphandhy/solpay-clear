@@ -1,9 +1,11 @@
 # SolPayClear — Everyday Solana Checkout & Plain-English Safety Check
 
-**Live App (CoinGecko Moon Light Mode + Dark Mode):** https://bryanphandhy.github.io/solpay-clear/  
+**Live Production App (Vercel + Solana Blinks Server + Wallet Execution):** https://solpay-clear.vercel.app/  
+**Live Solana Action / Blink API (`dial.to` Spec v2.2):** https://solpay-clear.vercel.app/api/actions/pay (`https://solpay-clear.vercel.app/actions.json`)  
+**GitHub Pages Mirror:** https://bryanphandhy.github.io/solpay-clear/  
 **Demo Video (HD, 2m 14s):** https://x.com/BryanPhanMF/status/2132374701028909421  
 **Track:** CoinGecko *Long Tail* Hackathon — **Consumer Apps**  
-**License:** MIT · **Runtime Dependencies:** `0` (`Node >= 20`, pure ESM + built-in ISO/IEC 18004 SVG QR engine) · **Tests:** `32 / 32` passing
+**License:** MIT · **Runtime Dependencies:** `0` (`Node >= 20`, pure ESM + Solana Wire Tx Builder + ISO/IEC 18004 SVG QR engine) · **Tests:** `34 / 34` passing
 
 > *"Crypto that speaks plain English."*  
 > Price a bill in **11 local fiat currencies** (`USD`, `EUR`, `GBP`, `VND`, `JPY`, `SGD`, `MYR`, `PHP`, `NGN`, `AUD`, `CAD`) and let customers pay with **any Solana token** settled cleanly in **USDC** via scannable Solana Pay QR & Blinks — or paste any Solana token address before you buy to get a **5-point traffic-light safety verdict** (`LOOKS SAFE` / `BE CAREFUL` / `HIGH RISK`) and live $100 round-trip cost in plain English.
