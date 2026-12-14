@@ -1,7 +1,7 @@
 # SolPayClear — Everyday Solana Checkout & Plain-English Safety Check
 
 **Live App (CoinGecko Moon Light Mode + Dark Mode):** https://bryanphandhy.github.io/solpay-clear/  
-**Demo Video (HD, 2m 05s):** *(Linked in Superteam submission & pinned on [@BryanPhanMF](https://x.com/BryanPhanMF))*  
+**Demo Video (HD, 2m 14s):** https://x.com/BryanPhanMF/status/2132374701028909421  
 **Track:** CoinGecko *Long Tail* Hackathon — **Consumer Apps**  
 **License:** MIT · **Runtime Dependencies:** `0` (`Node >= 20`, pure ESM + built-in ISO/IEC 18004 SVG QR engine) · **Tests:** `32 / 32` passing
 
