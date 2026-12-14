@@ -1,0 +1,25 @@
+{
+  "name": "solpay-clear",
+  "version": "1.0.0",
+  "description": "Everyday Solana Checkout (Pay With Any Token in 11 Local Currencies) & Plain-English Pre-Swap Safety Check powered by CoinGecko API + Jupiter + Solana Pay.",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check server.mjs && node --check src/qr.js && node --check src/math/consumer.js && node --check src/api/client.js && node --check src/app.js && npm test"
+  },
+  "keywords": [
+    "solana",
+    "coingecko",
+    "solana-pay",
+    "jupiter",
+    "consumer-app",
+    "token-safety",
+    "blink",
+    "payments"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

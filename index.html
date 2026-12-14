@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SolPayClear — Pay With Any Solana Token &amp; Plain-English Safety Check</title>
+  <meta name="description" content="Everyday Solana checkout in 11 local currencies (EUR, GBP, VND, JPY, PHP, NGN, MYR, SGD, AUD, CAD, USD) and plain-English pre-swap token safety check powered by CoinGecko API + Jupiter + Solana Pay." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">◎</div>
+        <div>
+          <div class="brand-name">SolPayClear</div>
+          <div class="brand-sub">Everyday Solana Payments &amp; Token Safety</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <a class="cg-pill" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">
+          <span class="cg-dot"></span>
+          <span>Powered by CoinGecko API</span>
+        </a>
+        <button id="btnWallet" class="btn-soft" type="button">Connect Wallet</button>
+        <button id="btnApiModal" class="btn-icon" type="button" title="CoinGecko API Key &amp; Cache Status" aria-label="API settings">⚙️</button>
+        <button id="btnTheme" class="btn-icon" type="button" title="Switch Light / Dark Mode" aria-label="Switch theme">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-shell">
+    <section class="hero">
+      <h1>Crypto that speaks <span class="accent-text">plain English.</span></h1>
+      <p class="hero-copy">
+        Price a bill in your local currency and let anyone pay with any Solana token — or check if a token is safe before you swap. Zero jargon, live CoinGecko prices, instant Solana Pay QR.
+      </p>
+
+      <nav class="mode-pills" role="tablist" aria-label="SolPayClear tools">
+        <button class="mode-pill active" data-tab="pay" role="tab" aria-selected="true" type="button">
+          <span class="pill-icon">💳</span>
+          <span>Pay Anyone</span>
+        </button>
+        <button class="mode-pill" data-tab="check" role="tab" aria-selected="false" type="button">
+          <span class="pill-icon">🛡️</span>
+          <span>Check Before Buying</span>
+        </button>
+        <button class="mode-pill" data-tab="wallet" role="tab" aria-selected="false" type="button">
+          <span class="pill-icon">📒</span>
+          <span>My Wallet Note</span>
+        </button>
+      </nav>
+    </section>
+
+    <div id="statusBanner" class="status-banner hidden" role="status"></div>
+
+    <!-- ==================== VIEW 1: PAY ANYONE (MULTI-FIAT CHECKOUT) ==================== -->
+    <section id="panel-pay" class="view-panel active" role="tabpanel">
+      <div class="preset-strip">
+        <span class="preset-label">Try an everyday bill:</span>
+        <button class="chip-preset" data-fiat="eur" data-amt="24.50" data-label="Bistro Lunch — Paris" data-token="SOL" type="button">€24.50 · Paris</button>
+        <button class="chip-preset" data-fiat="vnd" data-amt="150000" data-label="Bánh Mì &amp; Cà Phê — Huế" data-token="SOL" type="button">₫150,000 · Huế</button>
+        <button class="chip-preset" data-fiat="jpy" data-amt="2800" data-label="Ramen Counter — Tokyo" data-token="BONK" type="button">¥2,800 · Tokyo</button>
+        <button class="chip-preset" data-fiat="gbp" data-amt="19.80" data-label="Bookshop — London" data-token="JUP" type="button">£19.80 · London</button>
+        <button class="chip-preset" data-fiat="php" data-amt="850" data-label="Co-working Pass — Manila" data-token="SOL" type="button">₱850 · Manila</button>
+        <button class="chip-preset" data-fiat="ngn" data-amt="25000" data-label="Design Invoice — Lagos" data-token="USDC" type="button">₦25,000 · Lagos</button>
+      </div>
+
+      <div class="checkout-grid">
+        <!-- Left Card: Simple Everyday Form -->
+        <div class="card card-form">
+          <div class="card-head">
+            <h2>1. What’s the bill?</h2>
+            <span id="liveRatePill" class="micro-badge">Loading CoinGecko rates…</span>
+          </div>
+
+          <div class="amount-row">
+            <div class="field grow">
+              <label for="billAmount">Amount</label>
+              <input id="billAmount" class="input-big mono" type="number" step="any" min="0.01" value="24.50" />
+            </div>
+            <div class="field ccy-field">
+              <label for="billFiat">Local Currency</label>
+              <select id="billFiat" class="select-big"></select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="billLabel">Shop or Note (shown on receipt)</label>
+            <input id="billLabel" class="input" type="text" maxlength="64" value="Bistro Lunch — Paris" placeholder="e.g. Morning Coffee" />
+          </div>
+
+          <div class="field">
+            <label for="merchantAddr">Merchant Solana Address (receives USDC)</label>
+            <input id="merchantAddr" class="input mono" type="text" value="HJUSU7uADvXj9SRrj4a79Ueov2sMRoCvC41bwrU4ZuyM" spellcheck="false" />
+          </div>
+
+          <div class="field">
+            <label>2. Customer pays with</label>
+            <div id="tokenPicker" class="token-pills"></div>
+          </div>
+
+          <div class="field">
+            <label for="customPayMint">Or paste any other Solana token address (optional)</label>
+            <div class="inline-action">
+              <input id="customPayMint" class="input mono" type="text" placeholder="Paste any SPL token mint…" spellcheck="false" />
+              <button id="btnUseCustomMint" class="btn-soft" type="button">Use Token</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Card: Clear Plain-English Settlement & Scannable QR -->
+        <div class="card card-summary">
+          <div class="card-head">
+            <h2>Ready to Pay</h2>
+            <span id="liqHealthBadge" class="verdict-pill safe">Checking liquidity…</span>
+          </div>
+
+          <div class="hero-quote-box">
+            <div class="quote-top-label">Customer sends</div>
+            <div id="quoteCustomerSend" class="quote-big mono">—</div>
+            <div id="quoteMerchantGets" class="quote-sub">Merchant settles cleanly in USDC</div>
+          </div>
+
+          <p id="quotePlainEnglish" class="plain-sentence">
+            Fetching live CoinGecko local currency rate and Jupiter swap quote…
+          </p>
+
+          <div id="liqMessageBox" class="info-strip safe">
+            <span class="info-icon">✓</span>
+            <span id="liqMessageText">Checking Solana DEX pool depth…</span>
+          </div>
+
+          <div class="qr-stage">
+            <div id="qrBox" class="qr-frame" aria-label="Solana Pay QR Code"></div>
+            <div class="qr-meta">
+              <div class="qr-title">Scan with Phantom or Solflare</div>
+              <p class="qr-desc">Standard Solana Pay transfer request settling in USDC. Works on mobile or desktop.</p>
+              <div class="qr-buttons">
+                <button id="btnCopyCheckoutLink" class="btn-primary" type="button">Copy Payment Link</button>
+                <a id="btnOpenBlink" class="btn-soft" href="https://dial.to/" target="_blank" rel="noopener">Open Blink ↗</a>
+              </div>
+              <div class="qr-buttons secondary">
+                <button id="btnBuildTx" class="btn-soft" type="button">Preview Swap Tx</button>
+                <button id="btnPrintReceipt" class="btn-soft" type="button">Print Receipt</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="txPreviewBox" class="tx-preview hidden"></div>
+
+          <details class="math-drawer">
+            <summary>See exact math, route &amp; CoinGecko proof</summary>
+            <div id="checkoutMathDetails" class="drawer-body mono"></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: CHECK BEFORE BUYING ==================== -->
+    <section id="panel-check" class="view-panel" role="tabpanel">
+      <div class="card safety-search-card">
+        <h2>Paste any Solana token before you buy</h2>
+        <p class="muted">We check token lock controls, real pool liquidity &amp; age, holder share, recent sell pressure, and what a live $100 buy-and-sell actually returns — explained in plain English.</p>
+
+        <div class="search-bar-row">
+          <input id="safetyMintInput" class="input-big mono grow" type="text" placeholder="Paste Solana token address (e.g. DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263)" spellcheck="false" />
+          <button id="btnRunSafety" class="btn-primary btn-lg" type="button">Check Safety</button>
+        </div>
+
+        <div class="preset-strip compact">
+          <span class="preset-label">Popular tokens:</span>
+          <button class="chip-token" data-mint="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" type="button">BONK</button>
+          <button class="chip-token" data-mint="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" type="button">JUP</button>
+          <button class="chip-token" data-mint="So11111111111111111111111111111111111111112" type="button">SOL</button>
+          <button class="chip-token" data-mint="EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm" type="button">WIF</button>
+          <button class="chip-token" data-mint="jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL" type="button">JTO</button>
+          <button class="chip-token" data-mint="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" type="button">USDC</button>
+        </div>
+
+        <div id="trendingPickRow" class="preset-strip compact hidden">
+          <span class="preset-label">Live trending on Solana:</span>
+          <div id="trendingPickList" class="inline-chips"></div>
+        </div>
+      </div>
+
+      <div id="safetyResultCard" class="card safety-result-card">
+        <div class="empty-state">Select a token above or paste a Solana mint address to run a live 5-point safety check.</div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: MY WALLET NOTE ==================== -->
+    <section id="panel-wallet" class="view-panel" role="tabpanel">
+      <div class="card safety-search-card">
+        <h2>Your calm, plain-English wallet summary</h2>
+        <p class="muted">See what your Solana wallet is worth in your local currency, what moved today, and how much sits safely in stablecoins — no confusing spreadsheets.</p>
+
+        <div class="search-bar-row">
+          <input id="walletInput" class="input-big mono grow" type="text" value="GThUX1Atko4tqhN2NaiTazWSeFWMuiUvfFnyJyUghFMJ" placeholder="Paste any Solana wallet address or connect Phantom/Solflare" spellcheck="false" />
+          <select id="walletFiat" class="select-big wallet-fiat-select"></select>
+          <button id="btnScanWallet" class="btn-primary btn-lg" type="button">Read Wallet</button>
+        </div>
+
+        <div class="preset-strip compact">
+          <span class="preset-label">Try public wallets:</span>
+          <button class="chip-wallet" data-wallet="GThUX1Atko4tqhN2NaiTazWSeFWMuiUvfFnyJyUghFMJ" type="button">Solana Treasury Demo</button>
+          <button class="chip-wallet" data-wallet="9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" type="button">High-Activity Wallet</button>
+          <button class="chip-wallet" data-wallet="HJUSU7uADvXj9SRrj4a79Ueov2sMRoCvC41bwrU4ZuyM" type="button">Builder Wallet</button>
+        </div>
+      </div>
+
+      <div id="walletResultCard" class="card">
+        <div class="empty-state">Click <b>Read Wallet</b> to generate your plain-English home-currency note.</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>SolPayClear</strong> — Everyday Solana Checkout &amp; Safety Check · Open-source MIT · Zero custody, never auto-signs transactions.
+      </div>
+      <div class="footer-links">
+        <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Market &amp; Onchain Data by CoinGecko API</a>
+        <span>·</span>
+        <span id="footerTelemetry" class="mono">Live: 0 · Cache: 0</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Optional CoinGecko API Key Modal (sessionStorage only) -->
+  <div id="apiModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="apiModalTitle">
+    <div class="modal-card">
+      <div class="card-head">
+        <h3 id="apiModalTitle">CoinGecko API Settings (Optional)</h3>
+        <button id="btnCloseApiModal" class="btn-icon" type="button" aria-label="Close">✕</button>
+      </div>
+      <p class="muted">
+        SolPayClear works free out-of-the-box using public CoinGecko &amp; GeckoTerminal APIs with smart caching. Judges or heavy users can optionally paste a Demo or Pro key here — it stays strictly in your browser’s <code>sessionStorage</code> and is never stored on any server.
+      </p>
+      <div class="field">
+        <label for="cgTierInput">API Tier</label>
+        <select id="cgTierInput" class="input">
+          <option value="public">Public Free (No Key Needed)</option>
+          <option value="demo">CoinGecko Demo Key (x-cg-demo-api-key)</option>
+          <option value="pro">CoinGecko Analyst / Pro Key (x-cg-pro-api-key)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="cgKeyInput">API Key (session-only)</label>
+        <input id="cgKeyInput" class="input mono" type="password" placeholder="Optional CG-..." autocomplete="off" />
+      </div>
+      <div class="modal-actions">
+        <button id="btnClearApiKey" class="btn-soft" type="button">Reset to Free</button>
+        <button id="btnSaveApiKey" class="btn-primary" type="button">Save for Session</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
