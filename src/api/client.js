@@ -137,8 +137,30 @@ async function fetchJsonCached(cacheKey, url, { ttlMs = 60_000, queue = jupQueue
   return promise;
 }
 
+function isVercelRuntime() {
+  try {
+    return typeof location !== 'undefined' && /\.vercel\.app$/i.test(location.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function getBlinkApiOrigin() {
+  if (isVercelRuntime()) return location.origin;
+  return 'https://solpay-clear.vercel.app';
+}
+
 function buildCgRequest(pathAndQuery) {
   const { key, tier } = getApiConfig();
+  if (isVercelRuntime()) {
+    const [rawPath, rawQuery = ''] = pathAndQuery.split('?');
+    const sep = rawQuery ? '&' : '';
+    const headers = key ? (tier === 'pro' ? { 'x-cg-pro-api-key': key } : { 'x-cg-demo-api-key': key }) : {};
+    return {
+      url: `/api/cg?host=cg&path=${encodeURIComponent(rawPath)}${sep}${rawQuery}`,
+      headers,
+    };
+  }
   if (key && tier === 'pro') {
     return {
       url: `https://pro-api.coingecko.com/api/v3${pathAndQuery}`,
@@ -147,6 +169,51 @@ function buildCgRequest(pathAndQuery) {
   }
   const headers = key ? { 'x-cg-demo-api-key': key } : {};
   return { url: `https://api.coingecko.com/api/v3${pathAndQuery}`, headers };
+}
+
+function buildGtUrl(pathAndQuery) {
+  if (isVercelRuntime()) {
+    const [rawPath, rawQuery = ''] = pathAndQuery.split('?');
+    const sep = rawQuery ? '&' : '';
+    return `/api/cg?host=gt&path=${encodeURIComponent(rawPath)}${sep}${rawQuery}`;
+  }
+  return `https://api.geckoterminal.com/api/v2${pathAndQuery}`;
+}
+
+export async function requestBlinkTransaction({ merchant, fiatAmount, fiatCode, label, tokenSymbol, payerPubkey }) {
+  const origin = getBlinkApiOrigin();
+  const qs = new URLSearchParams({
+    to: merchant,
+    amt: String(fiatAmount),
+    ccy: fiatCode,
+    label,
+    token: tokenSymbol,
+  });
+  try {
+    const res = await fetch(`${origin}/api/actions/pay?${qs.toString()}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ account: payerPubkey }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data?.transaction) {
+      return { ok: false, error: data?.message || `Blink API HTTP ${res.status}` };
+    }
+    return { ok: true, transactionBase64: data.transaction, message: data.message || '' };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Could not reach SolPayClear Blink API' };
+  }
+}
+
+export async function verifyOnChainReceipt(signature) {
+  const origin = getBlinkApiOrigin();
+  try {
+    const res = await fetch(`${origin}/api/verify-tx?sig=${encodeURIComponent(signature.trim())}`);
+    const data = await res.json();
+    return data;
+  } catch (err) {
+    return { ok: false, error: err?.message || 'On-chain verification failed' };
+  }
 }
 
 /**
@@ -163,18 +230,18 @@ export async function fetchMultiFiatPrices() {
 
 export async function fetchTokenOnchainInfo(mint) {
   const clean = String(mint || '').trim();
-  const url = `https://api.geckoterminal.com/api/v2/networks/solana/tokens/${encodeURIComponent(clean)}/info`;
+  const url = buildGtUrl(`/networks/solana/tokens/${encodeURIComponent(clean)}/info`);
   return fetchJsonCached(`gt_info_${clean}`, url, { ttlMs: 180_000, queue: gtQueue, retries: 1 });
 }
 
 export async function fetchTokenPools(mint) {
   const clean = String(mint || '').trim();
-  const url = `https://api.geckoterminal.com/api/v2/networks/solana/tokens/${encodeURIComponent(clean)}/pools?page=1`;
+  const url = buildGtUrl(`/networks/solana/tokens/${encodeURIComponent(clean)}/pools?page=1`);
   return fetchJsonCached(`gt_pools_${clean}`, url, { ttlMs: 90_000, queue: gtQueue, retries: 1 });
 }
 
 export async function fetchTrendingSolanaPools() {
-  const url = 'https://api.geckoterminal.com/api/v2/networks/solana/trending_pools?page=1';
+  const url = buildGtUrl('/networks/solana/trending_pools?page=1');
   return fetchJsonCached('gt_trending_sol', url, { ttlMs: 120_000, queue: gtQueue, retries: 1 });
 }
 

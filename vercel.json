@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "headers": [
+    {
+      "source": "/actions.json",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET,POST,PUT,OPTIONS" },
+        { "key": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization, Content-Encoding, Accept-Encoding, X-Accept-Action-Version, X-Accept-Blockchain-Ids" },
+        { "key": "Content-Type", "value": "application/json; charset=utf-8" },
+        { "key": "X-Action-Version", "value": "2.2" },
+        { "key": "X-Blockchain-Ids", "value": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp" }
+      ]
+    },
+    {
+      "source": "/api/actions/(.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET,POST,PUT,OPTIONS" },
+        { "key": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization, Content-Encoding, Accept-Encoding, X-Accept-Action-Version, X-Accept-Blockchain-Ids" },
+        { "key": "X-Action-Version", "value": "2.2" },
+        { "key": "X-Blockchain-Ids", "value": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp" }
+      ]
+    }
+  ]
+}

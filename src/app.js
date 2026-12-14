@@ -16,6 +16,7 @@ import {
   telemetry,
   getApiConfig,
   setApiConfig,
+  getBlinkApiOrigin,
   fetchMultiFiatPrices,
   fetchTokenOnchainInfo,
   fetchTokenPools,
@@ -24,6 +25,8 @@ import {
   fetchJupiterQuote,
   fetchRoundTrip100,
   buildJupiterSwapPreview,
+  requestBlinkTransaction,
+  verifyOnChainReceipt,
   fetchWalletBalances,
   fetchJupiterPrices,
   fetchSolanaRecentTxCount,
@@ -226,8 +229,16 @@ function renderCheckoutCard(quote, label, merchant) {
   if (payUriRes.ok) {
     const qr = renderQrSvg(payUriRes.uri, { pixelSize: 168 });
     $('qrBox').innerHTML = qr.svg;
-    $('btnOpenBlink').href = payUriRes.blinkUrl;
-    $('btnOpenBlink').dataset.uri = payUriRes.uri;
+    const blinkQs = new URLSearchParams({
+      to: isValidSolanaAddress(merchant) ? merchant : 'HJUSU7uADvXj9SRrj4a79Ueov2sMRoCvC41bwrU4ZuyM',
+      amt: String(quote.fiatAmount),
+      ccy: quote.fiatCode,
+      label,
+      token: quote.tokenSymbol,
+    });
+    const actionUrl = `${getBlinkApiOrigin()}/api/actions/pay?${blinkQs.toString()}`;
+    $('btnOpenBlink').href = `https://dial.to/?action=${encodeURIComponent(`solana-action:${actionUrl}`)}`;
+    $('btnOpenBlink').dataset.uri = actionUrl;
   }
 
   $('checkoutMathDetails').textContent = [
@@ -236,6 +247,7 @@ function renderCheckoutCard(quote, label, merchant) {
     `Quote Source: ${quote.quoteSource}`,
     `Price Impact / Spread: ${quote.priceImpactPct.toFixed(3)}% (${formatFiat(quote.swapFeeFiat, quote.fiatCode)})`,
     `Tracked Solana Pool Depth: ${quote.poolLiquidityUsd ? formatCompactUsd(quote.poolLiquidityUsd) : 'Direct USDC / Jupiter'}`,
+    `Solana Actions Blink API: ${$('btnOpenBlink').dataset.uri || ''}`,
     `Solana Pay URI: ${payUriRes.ok ? payUriRes.uri : payUriRes.error}`,
   ].join('\n');
 }
@@ -267,30 +279,125 @@ async function handleCustomPayMint() {
 async function handleBuildSwapTxPreview() {
   const box = $('txPreviewBox');
   if (!state.lastCheckout) return;
-  if (state.lastCheckout.tokenMint === USDC_MINT) {
-    box.classList.remove('hidden');
-    box.innerHTML = `<strong>Direct USDC Solana Pay Ready:</strong> No swap needed — scan the QR or open the Blink to send exactly <code>${state.lastCheckout.usdcAmount.toFixed(2)} USDC</code>.`;
-    return;
-  }
-  if (!state.lastJupQuote) {
-    showBanner('Wait a moment for the live Jupiter route quote to load first.', 3500);
-    return;
-  }
   const pubkey = state.connectedWallet || $('merchantAddr').value.trim();
   if (!isValidSolanaAddress(pubkey)) {
-    showBanner('Connect a wallet or enter a valid Solana address to build the unsigned transaction preview.', 4000);
+    showBanner('Connect a wallet or enter a valid Solana address to build the unsigned transaction.', 4000);
     return;
   }
   box.classList.remove('hidden');
-  box.textContent = 'Building live unsigned Solana VersionedTransaction via Jupiter Swap v1…';
+  box.textContent = 'Requesting live unsigned Solana Mainnet transaction from SolPayClear Blink API…';
+  const blinkTx = await requestBlinkTransaction({
+    merchant: $('merchantAddr').value.trim(),
+    fiatAmount: state.lastCheckout.fiatAmount,
+    fiatCode: state.lastCheckout.fiatCode,
+    label: $('billLabel').value.trim() || 'SolPayClear Checkout',
+    tokenSymbol: state.lastCheckout.tokenSymbol,
+    payerPubkey: pubkey,
+  });
+  if (blinkTx.ok) {
+    const rawLen = Math.floor((blinkTx.transactionBase64.length * 3) / 4);
+    box.innerHTML = `<strong>Live Solana Blink Transaction Built (Zero Auto-Sign):</strong><br/>
+      ${esc(blinkTx.message)}<br/>
+      Wire Size: <code>${rawLen} bytes</code> · Payer: <code>${esc(pubkey.slice(0, 6))}…${esc(pubkey.slice(-4))}</code><br/>
+      Base64 prefix: <code>${esc(blinkTx.transactionBase64.slice(0, 64))}…</code>`;
+    return;
+  }
+  if (!state.lastJupQuote) {
+    box.textContent = `Blink preview note: ${blinkTx.error}`;
+    return;
+  }
   const tx = await buildJupiterSwapPreview({ quoteResponse: state.lastJupQuote, userPublicKey: pubkey });
   if (!tx.ok) {
     box.textContent = `Dry-run preview note: ${tx.error}`;
     return;
   }
-  box.innerHTML = `<strong>Live Unsigned Solana VersionedTransaction Built (Dry-Run — Never Auto-Signed):</strong><br/>
-    Size: <code>${tx.byteLength} bytes</code> · Valid until block <code>${tx.lastValidBlockHeight}</code> · Payer: <code>${esc(pubkey.slice(0, 6))}…${esc(pubkey.slice(-4))}</code><br/>
+  box.innerHTML = `<strong>Live Unsigned Solana VersionedTransaction Built (Dry-Run):</strong><br/>
+    Size: <code>${tx.byteLength} bytes</code> · Valid until block <code>${tx.lastValidBlockHeight}</code><br/>
     Payload prefix: <code>${esc(tx.swapTransactionBase64.slice(0, 64))}…</code>`;
+}
+
+function base64ToUint8Array(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+async function handlePayWithWallet() {
+  if (!state.lastCheckout) return;
+  const provider = window.phantom?.solana || window.solflare || window.backpack || window.solana;
+  if (!provider) {
+    showBanner('No browser wallet extension found — opening the Blink transaction preview & dial.to link below instead!', 4500);
+    await handleBuildSwapTxPreview();
+    return;
+  }
+  const box = $('txPreviewBox');
+  box.classList.remove('hidden');
+  try {
+    if (!state.connectedWallet) {
+      const resp = await provider.connect();
+      const pk = resp?.publicKey?.toString?.() || provider.publicKey?.toString?.();
+      if (pk && isValidSolanaAddress(pk)) {
+        state.connectedWallet = pk;
+        $('btnWallet').textContent = `${pk.slice(0, 4)}…${pk.slice(-4)}`;
+      }
+    }
+    const payer = state.connectedWallet;
+    if (!payer) throw new Error('Wallet public key unavailable');
+
+    box.textContent = 'Building live transaction from /api/actions/pay with CoinGecko FX…';
+    const blinkTx = await requestBlinkTransaction({
+      merchant: $('merchantAddr').value.trim(),
+      fiatAmount: state.lastCheckout.fiatAmount,
+      fiatCode: state.lastCheckout.fiatCode,
+      label: $('billLabel').value.trim() || 'SolPayClear Checkout',
+      tokenSymbol: state.lastCheckout.tokenSymbol,
+      payerPubkey: payer,
+    });
+    if (!blinkTx.ok) throw new Error(blinkTx.error);
+
+    const bytes = base64ToUint8Array(blinkTx.transactionBase64);
+    const solWeb3 = window.solanaWeb3;
+    const txObj = solWeb3?.VersionedTransaction
+      ? solWeb3.VersionedTransaction.deserialize(bytes)
+      : null;
+
+    if (!txObj || typeof provider.signAndSendTransaction !== 'function') {
+      box.innerHTML = `<strong>Unsigned Blink Transaction Ready (${bytes.length} bytes):</strong> ${esc(blinkTx.message)}<br/>
+        Use Phantom/Solflare via <a href="${esc($('btnOpenBlink').href)}" target="_blank" rel="noopener">dial.to Blink ↗</a> to complete wallet signing.`;
+      return;
+    }
+
+    box.textContent = 'Awaiting explicit approval in your Solana wallet…';
+    const sent = await provider.signAndSendTransaction(txObj);
+    const sig = sent?.signature || String(sent || '');
+    $('receiptSigInput').value = sig;
+    box.innerHTML = `<strong>Payment Submitted!</strong><br/>Signature: <a href="https://solscan.io/tx/${esc(sig)}" target="_blank" rel="noopener"><code>${esc(sig)}</code> ↗</a>`;
+    showBanner('Transaction broadcast! Verifying confirmation on Solana Mainnet…', 5000);
+    await handleVerifyReceipt(sig);
+  } catch (e) {
+    box.innerHTML = `<strong>Wallet Payment Cancelled / Notice:</strong> ${esc(e?.message || 'User cancelled wallet confirmation.')}`;
+  }
+}
+
+async function handleVerifyReceipt(explicitSig) {
+  const sig = String(explicitSig || $('receiptSigInput').value || '').trim();
+  const out = $('receiptVerifyOut');
+  out.classList.remove('hidden');
+  if (!sig) {
+    out.textContent = 'Paste a Solana transaction signature above first.';
+    return;
+  }
+  out.textContent = 'Querying Solana Mainnet RPC getTransaction…';
+  const res = await verifyOnChainReceipt(sig);
+  if (!res.ok) {
+    out.textContent = `Verification note: ${res.error || 'Not found yet'}`;
+    return;
+  }
+  out.innerHTML = `<strong>${res.confirmed ? '✅ CONFIRMED ON SOLANA MAINNET' : '⚠️ ON-CHAIN ERROR'}</strong><br/>
+    Slot: <code>${res.slot}</code> · Time: <code>${esc(res.blockTimeIso || 'n/a')}</code><br/>
+    Payer: <code>${esc(res.payer)}</code> · Fee: <code>${res.feeSol} SOL</code><br/>
+    <a href="${esc(res.solscanUrl)}" target="_blank" rel="noopener">Inspect on Solscan ↗</a>`;
 }
 
 // ==================== VIEW 2: PRE-SWAP TOKEN SAFETY ====================
@@ -612,7 +719,9 @@ function bindEvents() {
   $('billLabel').addEventListener('input', scheduleCheckoutRefresh);
   $('merchantAddr').addEventListener('input', scheduleCheckoutRefresh);
   $('btnUseCustomMint').addEventListener('click', handleCustomPayMint);
+  $('btnPayWallet').addEventListener('click', handlePayWithWallet);
   $('btnBuildTx').addEventListener('click', handleBuildSwapTxPreview);
+  $('btnVerifyReceipt').addEventListener('click', () => handleVerifyReceipt());
   $('btnPrintReceipt').addEventListener('click', () => window.print());
   $('btnCopyCheckoutLink').addEventListener('click', () => {
     const p = new URLSearchParams({

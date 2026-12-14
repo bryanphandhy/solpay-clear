@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node server.mjs",
     "test": "node --test test/*.test.mjs",
-    "check": "node --check server.mjs && node --check src/qr.js && node --check src/math/consumer.js && node --check src/api/client.js && node --check src/app.js && npm test"
+    "check": "node --check server.mjs && node --check api/cg.js && node --check api/verify-tx.js && node --check api/actions/pay.js && node --check src/qr.js && node --check src/math/consumer.js && node --check src/api/client.js && node --check src/app.js && npm test"
   },
   "keywords": [
     "solana",

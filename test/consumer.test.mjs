@@ -17,6 +17,7 @@ import {
   summarizeWalletDigest,
 } from '../src/math/consumer.js';
 import { encodeQrMatrix, renderQrSvg } from '../src/qr.js';
+import { buildUnsignedSolTransferTxBase64 } from '../api/actions/pay.js';
 
 const SAMPLE_CG_PRICES = {
   'usd-coin': {
@@ -389,4 +390,33 @@ test('32. All 11 fiats convert round-trip consistently in convertFiatToUsdc', ()
     assert.equal(r.ok, true, `Failed for ${f.code}`);
     assert.ok(r.usdcAmount > 0);
   }
+});
+
+test('33. Zero-dependency Solana Legacy Wire Transaction builder emits valid base64 SystemProgram+Memo tx', () => {
+  const b64 = buildUnsignedSolTransferTxBase64({
+    payerPubkey: VALID_WALLET,
+    recipientPubkey: 'GThUX1Atko4tqhN2NaiTazWSeFWMuiUvfFnyJyUghFMJ',
+    lamports: 125_000_000,
+    recentBlockhash: 'EkSnNWid2cvwEVnVx9aBqawnmiCNiDgp3gUdkDPTKN1N',
+    memoText: 'SolPayClear|Bistro|€24.50',
+  });
+  const raw = Buffer.from(b64, 'base64');
+  // 1 signature header (1 byte = 0x01) + 64-byte zero sig + message header (1,0,2)
+  assert.equal(raw[0], 1);
+  assert.equal(raw[65], 1);
+  assert.equal(raw[66], 0);
+  assert.equal(raw[67], 2);
+  assert.ok(raw.length > 200);
+});
+
+test('34. Wire Transaction builder handles self-transfer (same payer & merchant) cleanly', () => {
+  const b64 = buildUnsignedSolTransferTxBase64({
+    payerPubkey: VALID_WALLET,
+    recipientPubkey: VALID_WALLET,
+    lamports: 1_000_000,
+    recentBlockhash: 'EkSnNWid2cvwEVnVx9aBqawnmiCNiDgp3gUdkDPTKN1N',
+    memoText: 'SelfTest',
+  });
+  const raw = Buffer.from(b64, 'base64');
+  assert.equal(raw[68], 3); // 3 unique accounts when payer === recipient
 });

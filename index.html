@@ -141,12 +141,13 @@
               <div class="qr-title">Scan with Phantom or Solflare</div>
               <p class="qr-desc">Standard Solana Pay transfer request settling in USDC. Works on mobile or desktop.</p>
               <div class="qr-buttons">
-                <button id="btnCopyCheckoutLink" class="btn-primary" type="button">Copy Payment Link</button>
-                <a id="btnOpenBlink" class="btn-soft" href="https://dial.to/" target="_blank" rel="noopener">Open Blink ↗</a>
+                <button id="btnPayWallet" class="btn-primary" type="button">⚡ Pay with Wallet</button>
+                <a id="btnOpenBlink" class="btn-soft" href="https://dial.to/" target="_blank" rel="noopener">Live Blink (dial.to) ↗</a>
               </div>
               <div class="qr-buttons secondary">
-                <button id="btnBuildTx" class="btn-soft" type="button">Preview Swap Tx</button>
-                <button id="btnPrintReceipt" class="btn-soft" type="button">Print Receipt</button>
+                <button id="btnCopyCheckoutLink" class="btn-soft" type="button">Copy Link</button>
+                <button id="btnBuildTx" class="btn-soft" type="button">Build Blink Tx</button>
+                <button id="btnPrintReceipt" class="btn-soft" type="button">Print</button>
               </div>
             </div>
           </div>
@@ -154,8 +155,19 @@
           <div id="txPreviewBox" class="tx-preview hidden"></div>
 
           <details class="math-drawer">
-            <summary>See exact math, route &amp; CoinGecko proof</summary>
+            <summary>See exact math, live Blink API &amp; CoinGecko proof</summary>
             <div id="checkoutMathDetails" class="drawer-body mono"></div>
+          </details>
+
+          <details class="math-drawer" style="margin-top: 10px;">
+            <summary>🔍 Verify any Solana Mainnet payment receipt on-chain</summary>
+            <div style="padding: 12px 0 4px;">
+              <div class="inline-action">
+                <input id="receiptSigInput" class="input mono" type="text" placeholder="Paste Solana Tx signature to verify on Mainnet RPC…" spellcheck="false" />
+                <button id="btnVerifyReceipt" class="btn-soft" type="button">Verify Tx</button>
+              </div>
+              <div id="receiptVerifyOut" class="tx-preview hidden" style="margin-top: 8px;"></div>
+            </div>
           </details>
         </div>
       </div>
